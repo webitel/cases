@@ -11,12 +11,26 @@ import (
 	"github.com/webitel/cases/internal/store"
 	storeutils "github.com/webitel/cases/internal/store/util"
 	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 	"google.golang.org/grpc/codes"
 )
 
 type CloseReason struct {
 	storage *Store
 }
+
+var closeReasonOrder = order.New(
+	order.Columns(map[string]string{
+		"id":              "cr.id",
+		"name":            "cr.name",
+		"description":     "cr.description",
+		"close_reason_id": "cr.close_reason_id",
+		"created_at":      "cr.created_at",
+		"updated_at":      "cr.updated_at",
+		"dc":              "cr.dc",
+	}),
+	order.WithDefaults(order.Field{Name: closeReasonDefaultSort, Dir: order.Asc}),
+)
 
 const (
 	crLeft                 = "cr"
@@ -226,7 +240,13 @@ func (s *CloseReason) buildListCloseReasonQuery(
 		queryBuilder = queryBuilder.Where(sq.Eq{"cr.close_reason_id": closeReasonId})
 	}
 
-	queryBuilder = storeutils.ApplyDefaultSorting(searcher, queryBuilder, closeReasonDefaultSort)
+	orders, err := closeReasonOrder.Resolve([]string{searcher.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.close_reason.list.sort"))
+	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
+
 	queryBuilder = storeutils.ApplyPaging(searcher.GetPage(), searcher.GetSize(), queryBuilder)
 	queryBuilder = queryBuilder.PlaceholderFormat(sq.Dollar)
 

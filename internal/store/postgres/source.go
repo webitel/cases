@@ -13,8 +13,18 @@ import (
 	"github.com/webitel/cases/internal/store"
 	storeutil "github.com/webitel/cases/internal/store/util"
 	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 	"google.golang.org/grpc/codes"
 )
+
+var sourceOrder = order.New(order.Columns(map[string]string{
+	"id":          fmt.Sprintf("%s.id", sourceLeft),
+	"name":        fmt.Sprintf("%s.name", sourceLeft),
+	"description": fmt.Sprintf("%s.description", sourceLeft),
+	"type":        fmt.Sprintf("%s.type", sourceLeft),
+	"created_at":  fmt.Sprintf("%s.created_at", sourceLeft),
+	"updated_at":  fmt.Sprintf("%s.updated_at", sourceLeft),
+}), order.WithDefaults(order.Field{Name: sourceDefaultSort, Dir: order.Asc}))
 
 const (
 	sourceLeft        = "s"
@@ -215,7 +225,13 @@ func (s *Source) buildListSourceQuery(rpc options.Searcher) (sq.SelectBuilder, e
 		}
 	}
 
-	queryBuilder = storeutil.ApplyDefaultSorting(rpc, queryBuilder, sourceDefaultSort)
+	orders, err := sourceOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.source.list.sort"))
+	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
+
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
 	return buildSourceSelectColumnsAndPlan(queryBuilder, rpc.GetFields())

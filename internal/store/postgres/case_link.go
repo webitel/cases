@@ -2,10 +2,12 @@ package postgres
 
 import (
 	"fmt"
-	"github.com/jackc/pgx/v5"
-	"github.com/webitel/cases/util"
 	"net/url"
 	"strconv"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/georgysavva/scany/v2/pgxscan"
@@ -17,6 +19,18 @@ import (
 	"github.com/webitel/cases/internal/store"
 	"github.com/webitel/cases/internal/store/postgres/scanner"
 	storeUtil "github.com/webitel/cases/internal/store/util"
+)
+
+var caseLinkOrder = order.New(
+	order.Columns(map[string]string{
+		"id":         fmt.Sprintf("%s.id", caseLinkLeft),
+		"name":       fmt.Sprintf("%s.name", caseLinkLeft),
+		"url":        fmt.Sprintf("%s.url", caseLinkLeft),
+		"ver":        fmt.Sprintf("%s.ver", caseLinkLeft),
+		"created_at": fmt.Sprintf("%s.created_at", caseLinkLeft),
+		"updated_at": fmt.Sprintf("%s.updated_at", caseLinkLeft),
+	}),
+	order.WithDefaults(order.Field{Name: linkDefaultSort, Dir: order.Asc}),
 )
 
 const (
@@ -353,7 +367,14 @@ func buildListCaseLinkQuery(
 		base = base.Where(fmt.Sprintf("%s = any(?)", storeUtil.Ident(caseLinkLeft, "id")), opts.GetIDs())
 	}
 	base = storeUtil.ApplyPaging(opts.GetPage(), opts.GetSize(), base)
-	base = storeUtil.ApplyDefaultSorting(opts, base, linkDefaultSort)
+
+	orders, err := caseLinkOrder.Resolve([]string{opts.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.case_link.list.sort"))
+	}
+
+	base = base.OrderBy(orders.SQL())
+
 	return buildLinkSelectColumns(base, caseLinkLeft, opts.GetFields())
 }
 
