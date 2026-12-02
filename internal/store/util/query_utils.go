@@ -16,7 +16,7 @@ const (
 
 // Ident returns a string that represents a qualified identifier.
 // For example, Ident("cc", "case_link") returns "cc.case_link".
-var Ident = func(left, right string) string {
+func Ident(left, right string) string {
 	return fmt.Sprintf("%s.%s", left, right)
 }
 
@@ -122,37 +122,6 @@ func ResolvePaging[T any](size int, items []*T) (updatedItems []*T, next bool) {
 		}
 	}
 	return
-}
-
-type Sorter interface {
-	GetSort() string
-}
-
-func ApplyDefaultSorting(opts Sorter, base squirrel.SelectBuilder, defaultSort string) squirrel.SelectBuilder {
-	if s := opts.GetSort(); len(s) != 0 {
-
-		// Check for + or - prefix
-		desc := strings.HasPrefix(s, "-")
-		asc := strings.HasPrefix(s, "+")
-
-		// Trim prefix if it exists
-		if desc || asc {
-			s = strings.TrimPrefix(s, string(s[0]))
-		}
-
-		// Determine sort direction
-		if desc {
-			s += " DESC"
-		} else {
-			s += " ASC"
-		}
-		base = base.OrderBy(s)
-
-	} else {
-		base = base.OrderBy(fmt.Sprintf(`%s ASC`, defaultSort))
-	}
-
-	return base
 }
 
 func GetSortingOperator(sort string) (field, direction string) {

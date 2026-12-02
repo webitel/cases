@@ -11,11 +11,24 @@ import (
 	"github.com/webitel/cases/internal/store"
 	storeutil "github.com/webitel/cases/internal/store/util"
 	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 )
 
 type Priority struct {
 	storage *Store
 }
+
+var priorityOrder = order.New(
+	order.Columns(map[string]string{
+		"id":          fmt.Sprintf("%s.id", prioLeft),
+		"name":        fmt.Sprintf("%s.name", prioLeft),
+		"description": fmt.Sprintf("%s.description", prioLeft),
+		"created_at":  fmt.Sprintf("%s.created_at", prioLeft),
+		"updated_at":  fmt.Sprintf("%s.updated_at", prioLeft),
+		"color":       fmt.Sprintf("%s.color", prioLeft),
+	}),
+	order.WithDefaults(order.Field{Name: priorityDefaultSort, Dir: order.Asc}),
+)
 
 const (
 	prioLeft            = "cp"
@@ -295,14 +308,18 @@ func (p *Priority) buildListPriorityQuery(
 	}
 
 	// -------- Apply sorting ----------
-	queryBuilder = storeutil.ApplyDefaultSorting(rpc, queryBuilder, priorityDefaultSort)
+	orders, err := priorityOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.priority.list.sort"))
+	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 
 	// ---------Apply paging based on Search Opts ( page ; size ) -----------------
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
 	// Add select columns and scan plan for requested fields
-	queryBuilder, err := buildPrioritySelectColumns(queryBuilder, rpc.GetFields())
-	if err != nil {
+	if queryBuilder, err = buildPrioritySelectColumns(queryBuilder, rpc.GetFields()); err != nil {
 		return sq.SelectBuilder{}, errors.Internal("priority.search.query_build_error", errors.WithCause(err))
 	}
 

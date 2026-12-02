@@ -10,9 +10,22 @@ import (
 	"github.com/webitel/cases/internal/model/options"
 	"github.com/webitel/cases/internal/model/options/defaults"
 	storeutil "github.com/webitel/cases/internal/store/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/webitel/cases/internal/store"
+)
+
+var caseFileOrder = order.New(
+	order.Columns(map[string]string{
+		"id":         "cf.id",
+		"name":       "cf.view_name",
+		"size":       "cf.size",
+		"mime":       "cf.mime_type",
+		"created_at": "cf.uploaded_at",
+		"source":     "files.source",
+	}),
+	order.WithDefaults(order.Field{Name: "created_at", Dir: order.Asc}),
 )
 
 type CaseFileStore struct {
@@ -25,7 +38,6 @@ const (
 	fileAlias               = "cf"
 	channel                 = "case"
 	chatChannel             = "chat"
-	fileDefaultSort         = "uploaded_at"
 	caseFileAuthorAlias     = "au"
 	caseFileNotRemovedAlias = "ra"
 	caseFileCreatedByAlias  = "cb"
@@ -135,8 +147,12 @@ func (c *CaseFileStore) BuildListCaseFilesSqlizer(
 		queryBuilder = storeutil.AddSearchTerm(queryBuilder, storeutil.Ident(caseLeft, "name"))
 	}
 
-	// -------- Apply sorting ----------
-	queryBuilder = storeutil.ApplyDefaultSorting(rpc, queryBuilder, fileDefaultSort)
+	orders, err := caseFileOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.case_file.list.sort"))
+	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 
 	// ---------Apply paging based on Search Opts ( page ; size ) -----------------
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
@@ -256,8 +272,6 @@ func buildCaseFileSelectColumns(
 				joinCreatedBy(cb)
 				base = base.Column(fmt.Sprintf("jsonb_build_object('id', %s.id, 'name', %[1]s.name, 'type', 'webitel') created_by", cb))
 			}
-		//case "url":
-		//	base = base.Column(fmt.Sprintf("%s.file_url AS url", tableAlias))
 		case "source":
 			base = base.Column(fmt.Sprintf("%s.source", idCTEAlias))
 		default:
