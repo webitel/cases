@@ -3,13 +3,16 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"github.com/georgysavva/scany/v2/pgxscan"
-	"github.com/webitel/cases/internal/model"
-	"github.com/webitel/cases/internal/model/options"
 	"log"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/georgysavva/scany/v2/pgxscan"
+	"github.com/webitel/cases/internal/errors"
+	"github.com/webitel/cases/internal/model"
+	"github.com/webitel/cases/internal/model/options"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 
 	storeUtil "github.com/webitel/cases/internal/store/util"
 
@@ -17,10 +20,23 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_go "github.com/webitel/cases/api/cases"
-	dberr "github.com/webitel/cases/internal/errors"
+
 	"github.com/webitel/cases/internal/store"
 	"github.com/webitel/cases/internal/store/postgres/scanner"
 	"github.com/webitel/cases/util"
+)
+
+var statusConditionOrder = order.New(
+	order.Columns(map[string]string{
+		"id":          "s.id",
+		"name":        "s.name",
+		"initial":     "s.initial",
+		"final":       "s.final",
+		"created_at":  "s.created_at",
+		"updated_at":  "s.updated_at",
+		"description": "s.description",
+	}),
+	order.WithDefaults(order.Field{Name: statusConditionDefaultSort, Dir: order.Asc}),
 )
 
 const (
@@ -65,19 +81,18 @@ func (s *StatusConditionStore) List(rpc options.Searcher) ([]*model.StatusCondit
 	var statusId int
 	filters := rpc.GetFilter("parent_id")
 	if len(filters) == 0 {
-		return nil, dberr.InvalidArgument("parent_id filter is required for listing status conditions", dberr.WithID("postgres.status_condition.list.missing_parent_id"))
+		return nil, errors.InvalidArgument("parent_id filter is required for listing status conditions", errors.WithID("postgres.status_condition.list.missing_parent_id"))
 	}
 	statusId, err = strconv.Atoi(filters[0].Value)
 	if err != nil {
-		return nil, dberr.InvalidArgument("parent_id filter must be an integer", dberr.WithID("postgres.status_condition.list.invalid_parent_id"))
+		return nil, errors.InvalidArgument("parent_id filter must be an integer", errors.WithID("postgres.status_condition.list.invalid_parent_id"))
 	}
 	query, args, err := s.buildListStatusConditionQuery(rpc, statusId)
 	if err != nil {
-		return nil, dberr.NewDBInternalError("postgres.status_condition.list.query_build_error", err)
+		return nil, err
 	}
 	var res []*model.StatusCondition
-	err = pgxscan.Select(rpc, db, &res, query, args...)
-	if err != nil {
+	if err = pgxscan.Select(rpc, db, &res, query, args...); err != nil {
 		return nil, ParseError(err)
 	}
 
@@ -104,7 +119,7 @@ func (s *StatusConditionStore) Delete(rpc options.Deleter) (*model.StatusConditi
 
 	// Check if any rows were affected
 	if res.RowsAffected() == 0 {
-		return nil, dberr.NewDBNoRowsError("postgres.status_condition.delete.not_found")
+		return nil, errors.NewDBNoRowsError("postgres.status_condition.delete.not_found")
 	}
 	return nil, nil
 }
@@ -125,7 +140,7 @@ func (s *StatusConditionStore) Update(rpc options.Updator, input *model.StatusCo
 		switch field {
 		case "initial":
 			if input.Initial == nil || !*input.Initial {
-				return nil, dberr.InvalidArgument("update not allowed: there must be at least one initial = TRUE for the given dc and status_id", dberr.WithID("postgres.status_condition.update.initial_false_not_allowed"))
+				return nil, errors.InvalidArgument("update not allowed: there must be at least one initial = TRUE for the given dc and status_id", errors.WithID("postgres.status_condition.update.initial_false_not_allowed"))
 			}
 		}
 	}
@@ -193,15 +208,19 @@ func (s *StatusConditionStore) buildListStatusConditionQuery(rpc options.Searche
 	}
 
 	// -------- Apply sorting ----------
-	queryBuilder = storeUtil.ApplyDefaultSorting(rpc, queryBuilder, statusConditionDefaultSort)
+	orders, err := statusConditionOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return "", nil, errors.InvalidArgument(err.Error(), errors.WithID("postgres.status_condition.list.sort"))
+	}
 
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 	// ---------Apply paging based on Search Opts ( page ; size ) -----------------
 	queryBuilder = storeUtil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
 	// Convert the query to SQL and arguments
 	query, args, err := queryBuilder.ToSql()
 	if err != nil {
-		return "", nil, err
+		return "", nil, errors.Internal("building status condition list query", errors.WithCause(err), errors.WithID("postgres.status_condition.build_list_query"))
 	}
 
 	return storeUtil.CompactSQL(query), args, nil
@@ -474,7 +493,7 @@ FROM ins
 
 func NewStatusConditionStore(store *Store) (store.StatusConditionStore, error) {
 	if store == nil {
-		return nil, dberr.NewDBError("postgres.new_status_condition.check.bad_arguments",
+		return nil, errors.NewDBError("postgres.new_status_condition.check.bad_arguments",
 			"error creating status condition interface to the status_condition table, main store is nil")
 	}
 	return &StatusConditionStore{storage: store}, nil

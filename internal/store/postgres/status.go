@@ -12,10 +12,22 @@ import (
 	"github.com/webitel/cases/internal/store"
 	storeutil "github.com/webitel/cases/internal/store/util"
 	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 	"google.golang.org/grpc/codes"
 )
 
 type StatusScan func(status *_go.Status) any
+
+var statusOrder = order.New(
+	order.Columns(map[string]string{
+		"id":          fmt.Sprintf("%s.id", statusLeft),
+		"name":        fmt.Sprintf("%s.name", statusLeft),
+		"description": fmt.Sprintf("%s.description", statusLeft),
+		"created_at":  fmt.Sprintf("%s.created_at", statusLeft),
+		"updated_at":  fmt.Sprintf("%s.updated_at", statusLeft),
+	}),
+	order.WithDefaults(order.Field{Name: statusDefaultSort, Dir: order.Asc}),
+)
 
 const (
 	statusLeft        = "s"
@@ -194,7 +206,6 @@ func (s *Status) Update(rpc options.Updator, input *model.Status) (*model.Status
 }
 
 func (s *Status) buildListStatusQuery(rpc options.Searcher) (sq.SelectBuilder, error) {
-
 	queryBuilder := sq.Select().
 		From("cases.status AS s").
 		Where(sq.Eq{"s.dc": rpc.GetAuthOpts().GetDomainId()}).
@@ -215,14 +226,18 @@ func (s *Status) buildListStatusQuery(rpc options.Searcher) (sq.SelectBuilder, e
 	}
 
 	// -------- Apply sorting ----------
-	queryBuilder = storeutil.ApplyDefaultSorting(rpc, queryBuilder, statusDefaultSort)
+	orders, err := statusOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.status.list.sort"))
+	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 
 	// ---------Apply paging based on Search Opts ( page ; size ) -----------------
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
 	// Add select columns and scan plan for requested fields
-	queryBuilder, err := buildStatusSelectColumnsAndPlan(queryBuilder, rpc.GetFields())
-	if err != nil {
+	if queryBuilder, err = buildStatusSelectColumnsAndPlan(queryBuilder, rpc.GetFields()); err != nil {
 		return sq.SelectBuilder{}, err
 	}
 

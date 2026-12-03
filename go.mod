@@ -1,6 +1,6 @@
 module github.com/webitel/cases
 
-go 1.25
+go 1.25.0
 
 //replace buf.build/gen/go/webitel/cases/grpc/go/_gogrpc v1.5.1-20241105122241-a1d959115d35.1 => ./api/cases
 
@@ -34,6 +34,7 @@ require (
 	github.com/webitel/webitel-go-kit/pkg/errors v0.0.0-20250625095313-01c817ef50a5
 	github.com/webitel/webitel-go-kit/pkg/etag v0.0.0-20250625095313-01c817ef50a5
 	github.com/webitel/webitel-go-kit/pkg/filters v0.0.0-20251021093442-951bb1a29ad5
+	github.com/webitel/webitel-go-kit/pkg/sqlkit v0.1.1
 	github.com/webitel/webitel-go-kit/pkg/watcher v0.0.0-20250625090308-5d99e087fa32
 	github.com/xuri/excelize/v2 v2.10.1
 )
