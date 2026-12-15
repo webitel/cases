@@ -42,6 +42,7 @@ type CloseReasonGroup struct {
 	CreatedBy *Lookup `protobuf:"bytes,22,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// UpdatedBy user of the close reason group
 	UpdatedBy     *Lookup `protobuf:"bytes,23,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	Empty         bool    `protobuf:"varint,24,opt,name=empty,proto3" json:"empty,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -123,6 +124,13 @@ func (x *CloseReasonGroup) GetUpdatedBy() *Lookup {
 		return x.UpdatedBy
 	}
 	return nil
+}
+
+func (x *CloseReasonGroup) GetEmpty() bool {
+	if x != nil {
+		return x.Empty
+	}
+	return false
 }
 
 // CloseReasonGroupList message contains a list of CloseReasonGroup items with pagination
@@ -596,7 +604,7 @@ var File_close_reason_group_proto protoreflect.FileDescriptor
 
 const file_close_reason_group_proto_rawDesc = "" +
 	"\n" +
-	"\x18close_reason_group.proto\x12\rwebitel.cases\x1a\rgeneral.proto\x1a\x1bgoogle/api/visibility.proto\x1a\x1cgoogle/api/annotations.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x1aproto/webitel/option.proto\"\xf6\x01\n" +
+	"\x18close_reason_group.proto\x12\rwebitel.cases\x1a\rgeneral.proto\x1a\x1bgoogle/api/visibility.proto\x1a\x1cgoogle/api/annotations.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x1aproto/webitel/option.proto\"\x8c\x02\n" +
 	"\x10CloseReasonGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -608,7 +616,8 @@ const file_close_reason_group_proto_rawDesc = "" +
 	"\n" +
 	"created_by\x18\x16 \x01(\v2\x0f.general.LookupR\tcreatedBy\x12.\n" +
 	"\n" +
-	"updated_by\x18\x17 \x01(\v2\x0f.general.LookupR\tupdatedBy\"u\n" +
+	"updated_by\x18\x17 \x01(\v2\x0f.general.LookupR\tupdatedBy\x12\x14\n" +
+	"\x05empty\x18\x18 \x01(\bR\x05empty\"u\n" +
 	"\x14CloseReasonGroupList\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x12\n" +
 	"\x04next\x18\x02 \x01(\bR\x04next\x125\n" +
