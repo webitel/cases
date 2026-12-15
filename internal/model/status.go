@@ -10,4 +10,5 @@ type Status struct {
 	Description *string
 	CreatedAt   *time.Time
 	UpdatedAt   *time.Time
+	Empty       bool
 }

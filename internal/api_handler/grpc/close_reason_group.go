@@ -36,6 +36,7 @@ var CloseReasonGroupMetadata = model.NewObjectMetadata(model.ScopeDictionary, ""
 	{Name: "updated_at", Default: false},
 	{Name: "name", Default: true},
 	{Name: "description", Default: true},
+	{Name: "empty", Default: false},
 })
 
 // CreateCloseReasonGroup handles the gRPC request to create a new close reason group.
@@ -203,5 +204,6 @@ func (s *CloseReasonGroupService) Marshal(model *model.CloseReasonGroup) (*_go.C
 		UpdatedAt:   utils.MarshalTime(model.UpdatedAt),
 		CreatedBy:   utils.MarshalLookup(model.Author),
 		UpdatedBy:   utils.MarshalLookup(model.Editor),
+		Empty:       model.Empty,
 	}, nil
 }

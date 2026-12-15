@@ -38,6 +38,7 @@ var StatusMetadata = model.NewObjectMetadata(model.ScopeDictionary, "", []*model
 	{Name: "updated_at", Default: false},
 	{Name: "name", Default: true},
 	{Name: "description", Default: true},
+	{Name: "empty", Default: false},
 })
 
 // CreateStatus handles the gRPC request to create a new status.
@@ -189,5 +190,6 @@ func (s *StatusService) Marshal(input *model.Status) (*_go.Status, error) {
 		UpdatedAt:   utils.MarshalTime(input.UpdatedAt),
 		CreatedBy:   utils.MarshalLookup(input.Author),
 		UpdatedBy:   utils.MarshalLookup(input.Editor),
+		Empty:       input.Empty,
 	}, nil
 }
