@@ -11,6 +11,7 @@ import (
 	"github.com/webitel/cases/internal/store"
 	storeutil "github.com/webitel/cases/internal/store/util"
 	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 )
 
 type CloseReasonGroup struct {
@@ -20,6 +21,17 @@ type CloseReasonGroup struct {
 const (
 	crgLeft                     = "g"
 	closeReasonGroupDefaultSort = "name"
+)
+
+var closeReasonGroupOrder = order.New(
+	order.Columns(map[string]string{
+		"id":          fmt.Sprintf("%s.id", crgLeft),
+		"name":        fmt.Sprintf("%s.name", crgLeft),
+		"description": fmt.Sprintf("%s.description", crgLeft),
+		"created_at":  fmt.Sprintf("%s.created_at", crgLeft),
+		"updated_at":  fmt.Sprintf("%s.updated_at", crgLeft),
+	}),
+	order.WithDefaults(order.Field{Name: closeReasonGroupDefaultSort, Dir: order.Asc}),
 )
 
 // Helper function to dynamically build select columns and plan.
@@ -198,7 +210,6 @@ func (s *CloseReasonGroup) Update(rpc options.Updator, input *model.CloseReasonG
 }
 
 func (s *CloseReasonGroup) buildListCloseReasonGroupQuery(rpc options.Searcher) (sq.SelectBuilder, error) {
-
 	queryBuilder := sq.Select().
 		From("cases.close_reason_group AS g").
 		Where(sq.Eq{"g.dc": rpc.GetAuthOpts().GetDomainId()}).
@@ -219,14 +230,18 @@ func (s *CloseReasonGroup) buildListCloseReasonGroupQuery(rpc options.Searcher) 
 	}
 
 	// -------- Apply sorting ----------
-	queryBuilder = storeutil.ApplyDefaultSorting(rpc, queryBuilder, closeReasonGroupDefaultSort)
+	orders, err := closeReasonGroupOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.close_reason_group.list.sort"))
+	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 
 	// ---------Apply paging based on Search Opts ( page ; size ) -----------------
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
 	// Add select columns and scan plan for requested fields
-	queryBuilder, err := buildCloseReasonGroupSelectColumns(queryBuilder, rpc.GetFields())
-	if err != nil {
+	if queryBuilder, err = buildCloseReasonGroupSelectColumns(queryBuilder, rpc.GetFields()); err != nil {
 		return sq.SelectBuilder{}, err
 	}
 

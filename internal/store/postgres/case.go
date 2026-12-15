@@ -600,7 +600,7 @@ func (c *CaseStore) buildCreateCaseSqlizer(
 			boundQuery,
 			args...,
 		),
-	), WithColumnValueEncoders(specialFieldsEncoding), WithJoinFunc(c.joinRequiredTable), WithFiltersProcessors(specialFiltersProcessor))
+	), WithColumnValueEncoders(specialFieldsEncoding), WithJoinFunc(c.joinRequiredTable), WithFiltersProcessors(specialFiltersProcessor), WithBoundArgs(len(args)))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1388,6 +1388,41 @@ func (c *CaseStore) CheckRbacAccess(ctx context.Context, auth auth.Auther, acces
 	return false, nil
 }
 
+func (c *CaseStore) DeactivatedUserContacts(ctx context.Context, domainID int64, contactIDs []int64) ([]int64, error) {
+	if len(contactIDs) == 0 {
+		return nil, nil
+	}
+	db, err := c.storage.Database()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.Query(ctx,
+		`SELECT u.contact_id
+		   FROM directory.wbt_user u
+		  WHERE u.dc = $1
+		    AND u.contact_id = ANY($2::int8[])
+		    AND u.deleted_at NOTNULL`,
+		domainID, pq.Array(contactIDs),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("deactivated user contacts: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("deactivated user contacts: scan: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("deactivated user contacts: %w", err)
+	}
+	return ids, nil
+}
+
 type operator uint8
 
 const (
@@ -1980,6 +2015,10 @@ func (c *CaseStore) filterToSqlizer(
 	// 		expr = "%s @> ?" // array[] contains
 	// 	}
 	case customrel.BOOL:
+		if list == nil && boolMatchesNull(vs, (assert.operator&not) == not) {
+			// NULL (unset value or missing [LEFT] JOIN row) counts as false
+			return sq.Expr(columnIdent + " IS NOT TRUE")
+		}
 		if (assert.operator & not) == not {
 			expr = "? != %s"
 		}
@@ -2030,6 +2069,13 @@ func (c *CaseStore) filterToSqlizer(
 	}
 
 	return sq.Expr(fmt.Sprintf(expr, columnIdent), vs)
+}
+
+// boolMatchesNull reports whether a boolean comparison ("= false" or "!= true")
+// must also match NULL values, which are treated as false.
+func boolMatchesNull(value any, negate bool) bool {
+	b, ok := value.(bool)
+	return ok && b == negate
 }
 
 func isComplexFilter(filterStr string) bool {
@@ -2780,7 +2826,12 @@ func (c *CaseStore) buildUpdateCaseSqlizer(
 		)
 	}
 
-	base, err := NewSelect(caseLeft, WITH, WithColumnValueEncoders(specialFieldsEncoding), WithFiltersProcessors(specialFiltersProcessor), WithJoinFunc(c.joinRequiredTable))
+	_, boundArgs, err := WITH.Column("_").ToSql()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	base, err := NewSelect(caseLeft, WITH, WithColumnValueEncoders(specialFieldsEncoding), WithFiltersProcessors(specialFiltersProcessor), WithJoinFunc(c.joinRequiredTable), WithBoundArgs(len(boundArgs)))
 	if err != nil {
 		return nil, nil, err
 	}

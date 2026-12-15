@@ -380,6 +380,8 @@ github.com/webitel/webitel-go-kit/pkg/etag v0.0.0-20250625095313-01c817ef50a5 h1
 github.com/webitel/webitel-go-kit/pkg/etag v0.0.0-20250625095313-01c817ef50a5/go.mod h1:jECs1S0f31Wjc0ziRFnqoHLZW659QVsz1UFcxgS+8CE=
 github.com/webitel/webitel-go-kit/pkg/filters v0.0.0-20251021093442-951bb1a29ad5 h1:Fk9CYfQK6aRDVM3OuKAgY4APFXMXNnnISyDuyLyJMEQ=
 github.com/webitel/webitel-go-kit/pkg/filters v0.0.0-20251021093442-951bb1a29ad5/go.mod h1:ImeQx8y5HHep8P5RImRDQOt7ihCBqVefTL6uPKEmtIg=
+github.com/webitel/webitel-go-kit/pkg/sqlkit v0.1.1 h1:OhENNn+hkkzSYPUslhCjwOzYjHnVazjWnH1Z+fiSQOg=
+github.com/webitel/webitel-go-kit/pkg/sqlkit v0.1.1/go.mod h1:njsdPsy9NCtLPfX1PnMEN2nAp3Z552r/zC5J1K5kabI=
 github.com/webitel/webitel-go-kit/pkg/watcher v0.0.0-20250625090308-5d99e087fa32 h1:8Lf+qEsobqVTmF3baLzBLdskePfABhcljSrxH7tV3Bc=
 github.com/webitel/webitel-go-kit/pkg/watcher v0.0.0-20250625090308-5d99e087fa32/go.mod h1:Qff7/0GgVvVkq8drvRhl5oEdm2gBRkAJjYwvH1VkSS8=
 github.com/xuri/efp v0.0.1 h1:fws5Rv3myXyYni8uwj2qKjVaRP30PdjeYe2Y6FDsCL8=

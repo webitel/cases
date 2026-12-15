@@ -13,6 +13,7 @@ import (
 	"github.com/webitel/cases/internal/store"
 	"github.com/webitel/cases/internal/store/postgres/scanner"
 	storeUtil "github.com/webitel/cases/internal/store/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 
 	_go "github.com/webitel/cases/api/cases"
 
@@ -20,6 +21,19 @@ import (
 	"github.com/lib/pq"
 	"github.com/webitel/cases/internal/model"
 	"github.com/webitel/cases/util"
+)
+
+var caseCommentOrder = order.New(
+	order.Columns(map[string]string{
+		"id":         fmt.Sprintf("%s.id", caseCommentLeft),
+		"ver":        fmt.Sprintf("%s.ver", caseCommentLeft),
+		"text":       fmt.Sprintf("%s.comment", caseCommentLeft),
+		"created_at": fmt.Sprintf("%s.created_at", caseCommentLeft),
+		"updated_at": fmt.Sprintf("%s.updated_at", caseCommentLeft),
+		"edited":     fmt.Sprintf("(%s.created_at < %s.updated_at)", caseCommentLeft, caseCommentLeft),
+		"case_id":    fmt.Sprintf("%s.case_id", caseCommentLeft),
+	}),
+	order.WithDefaults(order.Field{Name: caseCommentDefaultSort, Dir: order.Desc}),
 )
 
 type CaseCommentStore struct {
@@ -270,12 +284,12 @@ func (c *CaseCommentStore) buildListCaseCommentQuery(rpc options.Searcher) (sq.S
 		queryBuilder = storeUtil.AddSearchTerm(queryBuilder, rpc.GetSearch(), "text")
 	}
 
-	// -------- Apply sorting by creation date ----------
-	if rpc.GetSort() == "" {
-		queryBuilder = queryBuilder.OrderBy(caseCommentDefaultSort + " DESC")	
-	}else { 
-		queryBuilder = storeUtil.ApplyDefaultSorting(rpc, queryBuilder, caseCommentDefaultSort)
+	orders, err := caseCommentOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.case_comment.list.sort"))
 	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 	queryBuilder = storeUtil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
 	return queryBuilder, nil

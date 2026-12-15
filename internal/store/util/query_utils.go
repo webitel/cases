@@ -2,13 +2,11 @@ package util
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/Masterminds/squirrel"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 )
-
-var sortFieldPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$`)
 
 const (
 	ComparisonILike  = "ilike"
@@ -19,7 +17,7 @@ const (
 
 // Ident returns a string that represents a qualified identifier.
 // For example, Ident("cc", "case_link") returns "cc.case_link".
-var Ident = func(left, right string) string {
+func Ident(left, right string) string {
 	return fmt.Sprintf("%s.%s", left, right)
 }
 
@@ -127,51 +125,6 @@ func ResolvePaging[T any](size int, items []*T) (updatedItems []*T, next bool) {
 	return
 }
 
-type Sorter interface {
-	GetSort() string
-}
-
-type SortOrderer interface {
-	GetSortOrder() []string
-}
-
-func ApplyDefaultSorting(opts Sorter, base squirrel.SelectBuilder, defaultSort string) squirrel.SelectBuilder {
-	if s := opts.GetSort(); len(s) != 0 {
-
-		// Check for + or - prefix
-		desc := strings.HasPrefix(s, "-")
-		asc := strings.HasPrefix(s, "+")
-
-		// Trim prefix if it exists
-		if desc || asc {
-			s = strings.TrimPrefix(s, string(s[0]))
-		}
-
-		if !sortFieldPattern.MatchString(s) {
-			return base.OrderBy(fmt.Sprintf(`%s ASC`, defaultSort))
-		}
-
-		// Determine sort direction
-		dir := " ASC"
-		if desc {
-			dir = " DESC"
-		}
-
-		if so, ok := opts.(SortOrderer); ok && len(so.GetSortOrder()) != 0 {
-			base = base.OrderByClause(
-				"array_position(?::text[], "+s+"::text)"+dir+" NULLS LAST",
-				so.GetSortOrder(),
-			)
-		}
-
-		base = base.OrderBy(s + dir)
-	} else {
-		base = base.OrderBy(fmt.Sprintf(`%s ASC`, defaultSort))
-	}
-
-	return base
-}
-
 func GetSortingOperator(sort string) (field, direction string) {
 	if len(sort) != 0 {
 
@@ -208,4 +161,15 @@ func PrepareSearchNumber(number string) string {
 
 	}
 	return number
+}
+
+func ApplySortOrder(base squirrel.SelectBuilder, sort string, sortOrder []string, orders order.Clauses) squirrel.SelectBuilder {
+	if strings.TrimSpace(sort) == "" || len(sortOrder) == 0 || len(orders) == 0 {
+		return base
+	}
+
+	return base.OrderByClause(
+		fmt.Sprintf("array_position(?::text[], (%s)::text) %s NULLS LAST", orders[0].Expr, orders[0].Dir),
+		sortOrder,
+	)
 }
