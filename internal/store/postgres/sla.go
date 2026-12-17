@@ -12,11 +12,28 @@ import (
 	"github.com/webitel/cases/internal/store"
 	storeutil "github.com/webitel/cases/internal/store/util"
 	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 )
 
 const (
 	slaLeft        = "s"
 	slaDefaultSort = "name"
+)
+
+var slaOrder = order.New(
+	order.Columns(map[string]string{
+		"id":              fmt.Sprintf("%s.id", slaLeft),
+		"name":            fmt.Sprintf("%s.name", slaLeft),
+		"description":     fmt.Sprintf("%s.description", slaLeft),
+		"valid_from":      fmt.Sprintf("%s.valid_from", slaLeft),
+		"valid_to":        fmt.Sprintf("%s.valid_to", slaLeft),
+		"reaction_time":   fmt.Sprintf("%s.reaction_time", slaLeft),
+		"resolution_time": fmt.Sprintf("%s.resolution_time", slaLeft),
+		"created_at":      fmt.Sprintf("%s.created_at", slaLeft),
+		"updated_at":      fmt.Sprintf("%s.updated_at", slaLeft),
+		"calendar":        "cal_sort.name",
+	}),
+	order.WithDefaults(order.Field{Name: slaDefaultSort, Dir: order.Asc}),
 )
 
 type SLAStore struct {
@@ -278,18 +295,19 @@ func (s *SLAStore) buildListSLAQuery(rpc options.Searcher) (sq.SelectBuilder, er
 		}
 	}
 
-	switch field, op := storeutil.GetSortingOperator(rpc.GetSort()); field {
-	case "calendar":
-		queryBuilder = queryBuilder.
-			LeftJoin("flow.calendar cal_sort ON cal_sort.id = s.calendar_id")
-		queryBuilder = queryBuilder.OrderBy(fmt.Sprintf("%s %s", "cal_sort.name", op))
-	default:
-		queryBuilder = storeutil.ApplyDefaultSorting(rpc, queryBuilder, slaDefaultSort)
+	if f, err := order.ParseField(rpc.GetSort()); err == nil && f.Name == "calendar" {
+		queryBuilder = queryBuilder.LeftJoin("flow.calendar cal_sort ON cal_sort.id = s.calendar_id")
 	}
+
+	orders, err := slaOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.sla.list.sort"))
+	}
+
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
-	queryBuilder, err := buildSLASelectColumns(queryBuilder, rpc.GetFields())
-	if err != nil {
+	if queryBuilder, err = buildSLASelectColumns(queryBuilder, rpc.GetFields()); err != nil {
 		return sq.SelectBuilder{}, err
 	}
 

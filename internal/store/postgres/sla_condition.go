@@ -3,7 +3,6 @@ package postgres
 import (
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -18,6 +17,21 @@ import (
 	"github.com/webitel/cases/internal/store/postgres/transaction"
 	storeutil "github.com/webitel/cases/internal/store/util"
 	"github.com/webitel/cases/util"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
+)
+
+var slaConditionOrder = order.New(
+	order.Columns(map[string]string{
+		"id":              "g.id",
+		"name":            "g.name",
+		"reaction_time":   "g.reaction_time",
+		"resolution_time": "g.resolution_time",
+		"sla_id":          "g.sla_id",
+		"created_at":      "g.created_at",
+		"updated_at":      "g.updated_at",
+		"priorities":      "(select string_agg(p.id::text, ',' order by p.id) from cases.priority p join cases.priority_sla_condition ps ON p.id = ps.priority_id where ps.sla_condition_id = g.id)",
+	}),
+	order.WithDefaults(order.Field{Name: slaConditionDefaultSort, Dir: order.Asc}),
 )
 
 const (
@@ -298,27 +312,12 @@ func (s *SLAConditionStore) buildSearchSLAConditionQuery(rpc options.Searcher) (
 		}
 	}
 
-	sortField := rpc.GetSort()
-	field := strings.TrimPrefix(strings.TrimPrefix(sortField, "-"), "+")
-
-	if field == "priorities" {
-		subQuery := sq.Select("string_agg(p.id::text, ',' ORDER BY p.id)").
-			From("cases.priority p").
-			Join("cases.priority_sla_condition ps ON p.id = ps.priority_id").
-			Where("ps.sla_condition_id = g.id")
-
-		sortDir := "ASC"
-		if strings.HasPrefix(sortField, "-") {
-			sortDir = "DESC"
-		}
-
-		queryBuilder = queryBuilder.
-			Column(sq.Alias(subQuery, "priority_ids")).
-			OrderBy(fmt.Sprintf("priority_ids %s", sortDir))
-	} else {
-		queryBuilder = storeutil.ApplyDefaultSorting(rpc, queryBuilder, slaConditionDefaultSort)
+	orders, err := slaConditionOrder.Resolve([]string{rpc.GetSort()})
+	if err != nil {
+		return "", nil, errors.InvalidArgument(err.Error(), errors.WithID("postgres.sla_condition.list.sort"))
 	}
 
+	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
 
 	query, args, err := queryBuilder.ToSql()
