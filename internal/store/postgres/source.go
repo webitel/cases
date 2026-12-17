@@ -230,6 +230,7 @@ func (s *Source) buildListSourceQuery(rpc options.Searcher) (sq.SelectBuilder, e
 		return sq.SelectBuilder{}, errors.InvalidArgument(err.Error(), errors.WithID("postgres.source.list.sort"))
 	}
 
+	queryBuilder = storeutil.ApplySortOrder(queryBuilder, rpc.GetSort(), rpc.GetSortOrder(), orders)
 	queryBuilder = queryBuilder.OrderBy(orders.SQL())
 
 	queryBuilder = storeutil.ApplyPaging(rpc.GetPage(), rpc.GetSize(), queryBuilder)
