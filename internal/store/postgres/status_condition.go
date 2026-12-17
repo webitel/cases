@@ -146,7 +146,7 @@ func (s *StatusConditionStore) Update(rpc options.Updator, input *model.StatusCo
 		case "archived":
 			if input.Archived != nil && *input.Archived &&
 				util.ContainsField(rpc.GetMask(), "final") && (input.Final == nil || !*input.Final) {
-				return nil, dberr.InvalidArgument("archived status condition must be final", dberr.WithID("postgres.status_condition.update.archived_not_final"))
+				return nil, errors.InvalidArgument("archived status condition must be final", errors.WithID("postgres.status_condition.update.archived_not_final"))
 			}
 		}
 	}
