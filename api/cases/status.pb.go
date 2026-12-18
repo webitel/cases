@@ -41,8 +41,9 @@ type Status struct {
 	// CreatedBy user of the close reason
 	CreatedBy *Lookup `protobuf:"bytes,22,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// UpdatedBy user of the close reason
-	UpdatedBy     *Lookup `protobuf:"bytes,23,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
-	Empty         bool    `protobuf:"varint,24,opt,name=empty,proto3" json:"empty,omitempty"`
+	UpdatedBy *Lookup `protobuf:"bytes,23,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	// Output only. True if the status has no conditions.
+	Empty         bool `protobuf:"varint,24,opt,name=empty,proto3" json:"empty,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
