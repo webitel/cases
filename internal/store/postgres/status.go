@@ -68,6 +68,11 @@ func buildStatusSelectColumnsAndPlan(base sq.SelectBuilder, fields []string) (sq
 				base = storeutil.SetUserColumn(base, statusLeft, alias, field)
 			}
 			updatedByAlias = alias
+		case "empty":
+			base = base.Column(fmt.Sprintf(
+				"NOT EXISTS (SELECT 1 FROM cases.status_condition c WHERE c.status_id = %[1]s.id AND c.dc = %[1]s.dc) AS empty",
+				statusLeft,
+			))
 		default:
 			return base, errors.New(fmt.Sprintf("unknown field: %s", field), errors.WithCode(codes.InvalidArgument))
 		}
