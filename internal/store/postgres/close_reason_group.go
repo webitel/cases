@@ -68,6 +68,11 @@ func buildCloseReasonGroupSelectColumns(
 				base = storeutil.SetUserColumn(base, crgLeft, alias, field)
 			}
 			updatedByAlias = alias
+		case "empty":
+			base = base.Column(fmt.Sprintf(
+				"NOT EXISTS (SELECT 1 FROM cases.close_reason c WHERE c.close_reason_id = %[1]s.id AND c.dc = %[1]s.dc) AS empty",
+				crgLeft,
+			))
 		default:
 			return base,
 				errors.InvalidArgument(
