@@ -23,6 +23,7 @@ type Searcher interface {
 	GetSize() int
 	// Sorting
 	GetSort() string
+	GetSortOrder() []string
 	// Filtering
 	// Deprecated: use GetFiltersV1
 	GetFilters() []string
