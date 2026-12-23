@@ -1926,17 +1926,21 @@ func (x *InputCase) GetCustom() *structpb.Struct {
 }
 
 type ExportCasesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Q             string                 `protobuf:"bytes,1,opt,name=q,proto3" json:"q,omitempty"`
-	Ids           []string               `protobuf:"bytes,2,rep,name=ids,proto3" json:"ids,omitempty"`
-	Sort          string                 `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
-	Fields        []string               `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty"`
-	Filters       []string               `protobuf:"bytes,5,rep,name=filters,proto3" json:"filters,omitempty"`
-	ContactId     string                 `protobuf:"bytes,6,opt,name=contact_id,json=contactId,proto3" json:"contact_id,omitempty"`
-	Qin           string                 `protobuf:"bytes,7,opt,name=qin,proto3" json:"qin,omitempty"`
-	FiltersV1     string                 `protobuf:"bytes,8,opt,name=filters_v1,json=filtersV1,proto3" json:"filters_v1,omitempty"`
-	Format        string                 `protobuf:"bytes,9,opt,name=format,proto3" json:"format,omitempty"`
-	Separator     string                 `protobuf:"bytes,10,opt,name=separator,proto3" json:"separator,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Q         string                 `protobuf:"bytes,1,opt,name=q,proto3" json:"q,omitempty"`
+	Ids       []string               `protobuf:"bytes,2,rep,name=ids,proto3" json:"ids,omitempty"`
+	Sort      string                 `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
+	Fields    []string               `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty"`
+	Filters   []string               `protobuf:"bytes,5,rep,name=filters,proto3" json:"filters,omitempty"`
+	ContactId string                 `protobuf:"bytes,6,opt,name=contact_id,json=contactId,proto3" json:"contact_id,omitempty"`
+	Qin       string                 `protobuf:"bytes,7,opt,name=qin,proto3" json:"qin,omitempty"`
+	FiltersV1 string                 `protobuf:"bytes,8,opt,name=filters_v1,json=filtersV1,proto3" json:"filters_v1,omitempty"`
+	Format    string                 `protobuf:"bytes,9,opt,name=format,proto3" json:"format,omitempty"`
+	Separator string                 `protobuf:"bytes,10,opt,name=separator,proto3" json:"separator,omitempty"`
+	// Input only. Exports only this page (1-based) as one CSV chunk, for background export jobs.
+	Page int32 `protobuf:"varint,11,opt,name=page,proto3" json:"page,omitempty"`
+	// Input only. Page size of the page mode.
+	Size          int32 `protobuf:"varint,12,opt,name=size,proto3" json:"size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2041,10 +2045,28 @@ func (x *ExportCasesRequest) GetSeparator() string {
 	return ""
 }
 
+func (x *ExportCasesRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ExportCasesRequest) GetSize() int32 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
 type ExportCasesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// File data chunk (streamed in 64KB chunks)
-	Data          []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	Data []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	// Output only. Page mode: whether another page follows.
+	Next bool `protobuf:"varint,2,opt,name=next,proto3" json:"next,omitempty"`
+	// Output only. Page mode: number of cases in this page.
+	Count         int64 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2084,6 +2106,20 @@ func (x *ExportCasesResponse) GetData() []byte {
 		return x.Data
 	}
 	return nil
+}
+
+func (x *ExportCasesResponse) GetNext() bool {
+	if x != nil {
+		return x.Next
+	}
+	return false
+}
+
+func (x *ExportCasesResponse) GetCount() int64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
 }
 
 var File_case_proto protoreflect.FileDescriptor
@@ -2275,7 +2311,7 @@ const file_case_proto_rawDesc = "" +
 	"\x0erating_comment\x18\x10 \x01(\tR\rratingComment\x12I\n" +
 	"\x10status_condition\x18\x11 \x01(\v2\x1e.webitel.cases.StatusConditionR\x0fstatusCondition\x12'\n" +
 	"\x06userID\x18\x14 \x01(\v2\x0f.general.LookupR\x06userID\x12/\n" +
-	"\x06custom\x18d \x01(\v2\x17.google.protobuf.StructR\x06custom\"\x80\x02\n" +
+	"\x06custom\x18d \x01(\v2\x17.google.protobuf.StructR\x06custom\"\xa8\x02\n" +
 	"\x12ExportCasesRequest\x12\f\n" +
 	"\x01q\x18\x01 \x01(\tR\x01q\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\tR\x03ids\x12\x12\n" +
@@ -2289,9 +2325,13 @@ const file_case_proto_rawDesc = "" +
 	"filters_v1\x18\b \x01(\tR\tfiltersV1\x12\x16\n" +
 	"\x06format\x18\t \x01(\tR\x06format\x12\x1c\n" +
 	"\tseparator\x18\n" +
-	" \x01(\tR\tseparator\")\n" +
+	" \x01(\tR\tseparator\x12\x12\n" +
+	"\x04page\x18\v \x01(\x05R\x04page\x12\x12\n" +
+	"\x04size\x18\f \x01(\x05R\x04size\"S\n" +
 	"\x13ExportCasesResponse\x12\x12\n" +
-	"\x04data\x18\x01 \x01(\fR\x04data*J\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\x12\x12\n" +
+	"\x04next\x18\x02 \x01(\bR\x04next\x12\x14\n" +
+	"\x05count\x18\x03 \x01(\x03R\x05count*J\n" +
 	"\x10CaseNavDirection\x12\"\n" +
 	"\x1eCASE_NAV_DIRECTION_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04NEXT\x10\x01\x12\b\n" +
