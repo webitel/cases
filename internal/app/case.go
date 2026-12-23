@@ -337,6 +337,14 @@ func (c *CaseService) ExportCases(req *cases.ExportCasesRequest, stream cases.Ca
 		exportFormat = model.ExportFormatXLSX
 	}
 
+	if req.GetPage() < 0 {
+		return errors.InvalidArgument("page must not be negative")
+	}
+
+	if req.GetPage() > 0 && exportFormat != model.ExportFormatCSV {
+		return errors.InvalidArgument("page mode supports only the 'csv' format")
+	}
+
 	// Get headers from request or use defaults
 	fields := req.GetFields()
 	if len(fields) == 0 {
@@ -368,6 +376,10 @@ func (c *CaseService) ExportCases(req *cases.ExportCasesRequest, stream cases.Ca
 	)
 	if err := stream.SendHeader(header); err != nil {
 		return errors.Internal(fmt.Sprintf("failed to send header: %v", err))
+	}
+
+	if req.GetPage() > 0 {
+		return c.exportCSVPage(ctx, req, fields, skipStoreQuery, stream)
 	}
 
 	switch exportFormat {
