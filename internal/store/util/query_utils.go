@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Masterminds/squirrel"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 )
 
 const (
@@ -160,4 +161,15 @@ func PrepareSearchNumber(number string) string {
 
 	}
 	return number
+}
+
+func ApplySortOrder(base squirrel.SelectBuilder, sort string, sortOrder []string, orders order.Clauses) squirrel.SelectBuilder {
+	if strings.TrimSpace(sort) == "" || len(sortOrder) == 0 || len(orders) == 0 {
+		return base
+	}
+
+	return base.OrderByClause(
+		fmt.Sprintf("array_position(?::text[], (%s)::text) %s NULLS LAST", orders[0].Expr, orders[0].Dir),
+		sortOrder,
+	)
 }
