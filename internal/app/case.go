@@ -1258,6 +1258,13 @@ func (c *CaseService) ValidateCreateInput(ctx context.Context, input *cases.Inpu
 	if input.Reporter.GetId() == 0 {
 		return errors.InvalidArgument("Case reporter is required")
 	}
+
+	for _, link := range input.GetLinks() {
+		if err := validateLinkURL(link.GetUrl()); err != nil {
+			return err
+		}
+	}
+
 	if err := c.validateRequiredCustomFields(ctx, input.GetCustom()); err != nil {
 		return err
 	}
