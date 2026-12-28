@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -582,6 +583,69 @@ func formatTimeForExport(ts int64) string {
 	return t.Format("2006-01-02 15:04:05")
 }
 
+const formulaChars = "=+-@"
+
+var signedNumber = regexp.MustCompile(`^[+-]\d+([.,]\d+)?$`)
+
+// escapeFormula keeps spreadsheets from evaluating a cell as a formula.
+// Signed numbers (phones, negative values) are safe and stay as is.
+func escapeFormula(cell string) string {
+	if cell == "" || !strings.ContainsRune(formulaChars+"\t\r\n", rune(cell[0])) || signedNumber.MatchString(cell) {
+		return cell
+	}
+
+	return "'" + cell
+}
+
+func escapeRow(row []string, escape func(string) string) []string {
+	escaped := make([]string, len(row))
+	for i, value := range row {
+		escaped[i] = escape(value)
+	}
+
+	return escaped
+}
+
+// newCSVEscaper also escapes inside the text: spreadsheets split a line by the locale's
+// delimiter, and without CSV quoting any delimiter starts a new cell.
+func newCSVEscaper(separator string) func(string) string {
+	pattern := `[;\t\r\n]`
+	if separator != "" {
+		pattern = regexp.QuoteMeta(separator) + `|[,;\t\r\n]`
+	}
+
+	delimiters := regexp.MustCompile(pattern)
+
+	return func(value string) string {
+		value = escapeFormula(value)
+		if !strings.ContainsAny(value, formulaChars) {
+			return value
+		}
+
+		var b strings.Builder
+
+		start := 0
+		writeCell := func(cell string) {
+			// A quoted cell is unquoted first, so look past the quotes.
+			if inner := strings.TrimLeft(cell, `"`); escapeFormula(inner) != inner {
+				b.WriteByte('\'')
+			}
+
+			b.WriteString(cell)
+		}
+
+		for _, loc := range delimiters.FindAllStringIndex(value, -1) {
+			writeCell(value[start:loc[0]])
+			b.WriteString(value[loc[0]:loc[1]])
+			start = loc[1]
+		}
+
+		writeCell(value[start:])
+
+		return b.String()
+	}
+}
+
 func generateCSVChunk(headers []string, rows [][]string, page int, separator string) ([]byte, error) {
 	buf := &bytes.Buffer{}
 
@@ -590,16 +654,18 @@ func generateCSVChunk(headers []string, rows [][]string, page int, separator str
 		buf.Write([]byte{0xEF, 0xBB, 0xBF})
 	}
 
+	escape := newCSVEscaper(separator)
+
 	// When a custom separator is provided, join values with it as-is (no CSV
 	// quoting). This supports multi-character "word" separators such as "coma".
 	if separator != "" {
 		if page == 1 {
-			buf.WriteString(strings.Join(displayHeaders(headers), separator))
+			buf.WriteString(strings.Join(escapeRow(displayHeaders(headers), escape), separator))
 			buf.WriteByte('\n')
 		}
 
 		for _, row := range rows {
-			buf.WriteString(strings.Join(row, separator))
+			buf.WriteString(strings.Join(escapeRow(row, escape), separator))
 			buf.WriteByte('\n')
 		}
 		return buf.Bytes(), nil
@@ -609,13 +675,13 @@ func generateCSVChunk(headers []string, rows [][]string, page int, separator str
 
 	// Only write headers on the first page
 	if page == 1 {
-		if err := writer.Write(displayHeaders(headers)); err != nil {
+		if err := writer.Write(escapeRow(displayHeaders(headers), escape)); err != nil {
 			return nil, fmt.Errorf("failed to write CSV headers: %w", err)
 		}
 	}
 
 	for _, row := range rows {
-		if err := writer.Write(row); err != nil {
+		if err := writer.Write(escapeRow(row, escape)); err != nil {
 			return nil, fmt.Errorf("failed to write CSV row: %w", err)
 		}
 	}
@@ -655,7 +721,8 @@ func generateXLSXStreamWriter(headers []string, rows [][]string) ([]byte, error)
 	}
 
 	headerRow := make([]any, len(headers))
-	display := displayHeaders(headers)
+
+	display := escapeRow(displayHeaders(headers), escapeFormula)
 	for i, h := range display {
 		headerRow[i] = excelize.Cell{StyleID: style, Value: h}
 	}
@@ -669,7 +736,7 @@ func generateXLSXStreamWriter(headers []string, rows [][]string) ([]byte, error)
 	for rowIdx, row := range rows {
 		rowData := make([]any, len(row))
 		for i, v := range row {
-			rowData[i] = v
+			rowData[i] = escapeFormula(v)
 		}
 		cell, err := excelize.CoordinatesToCellName(1, currentRow+rowIdx)
 		if err != nil {

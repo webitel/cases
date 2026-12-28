@@ -328,6 +328,10 @@ func (c *CaseService) ExportCases(req *cases.ExportCasesRequest, stream cases.Ca
 		return errors.InvalidArgument("format must be 'csv' or 'xlsx'")
 	}
 
+	if strings.ContainsAny(req.GetSeparator(), formulaChars) {
+		return errors.InvalidArgument("separator must not contain any of " + formulaChars)
+	}
+
 	exportFormat := model.ExportFormatCSV
 	if format == "xlsx" {
 		exportFormat = model.ExportFormatXLSX
