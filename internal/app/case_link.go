@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/webitel/cases/auth"
@@ -16,6 +18,32 @@ import (
 	watcherkit "github.com/webitel/webitel-go-kit/pkg/watcher"
 )
 
+const maxLinkURLLength = 2048
+
+// linkURLSchemes mirrors the protocols the CRM link form accepts.
+var linkURLSchemes = []string{"http", "https", "ftp"}
+
+func validateLinkURL(raw string) error {
+	if raw == "" {
+		return errors.InvalidArgument("url is required for each link")
+	}
+
+	if len(raw) > maxLinkURLLength {
+		return errors.InvalidArgument(fmt.Sprintf("link url must not exceed %d bytes", maxLinkURLLength))
+	}
+
+	u, err := url.Parse(raw)
+	if err != nil {
+		return errors.InvalidArgument("link url is not valid", errors.WithCause(err))
+	}
+
+	if !slices.Contains(linkURLSchemes, u.Scheme) || u.Hostname() == "" {
+		return errors.InvalidArgument("link url must be an absolute http, https or ftp address")
+	}
+
+	return nil
+}
+
 // In search options extract from context user
 // Remove from search options fields functions
 
@@ -24,9 +52,15 @@ func (a *App) CreateCaseLink(creator options.Creator, input *model.CaseLink) (*m
 	if caseID == 0 {
 		return nil, errors.InvalidArgument("case id required")
 	}
-	if input == nil || input.Url == "" {
-		return nil, errors.InvalidArgument("url is required for each link")
+
+	if input == nil {
+		return nil, errors.InvalidArgument("link input required")
 	}
+
+	if err := validateLinkURL(input.Url); err != nil {
+		return nil, err
+	}
+
 	accessMode := auth.Edit
 	if creator.GetAuthOpts().IsRbacCheckRequired(model.ScopeCases, accessMode) {
 		access, err := a.Store.Case().CheckRbacAccess(creator, creator.GetAuthOpts(), accessMode, caseID)
@@ -86,6 +120,13 @@ func (a *App) UpdateCaseLink(updator options.Updator, input *model.CaseLink) (*m
 	if caseID == 0 {
 		return nil, errors.InvalidArgument("case id required")
 	}
+
+	if slices.Contains(updator.GetMask(), "url") {
+		if err := validateLinkURL(input.Url); err != nil {
+			return nil, err
+		}
+	}
+
 	accessMode := auth.Edit
 	if updator.GetAuthOpts().IsRbacCheckRequired(grpc.CaseLinkMetadata.GetParentScopeName(), accessMode) {
 		access, err := a.Store.Case().CheckRbacAccess(updator, updator.GetAuthOpts(), accessMode, caseID)

@@ -328,6 +328,10 @@ func (c *CaseService) ExportCases(req *cases.ExportCasesRequest, stream cases.Ca
 		return errors.InvalidArgument("format must be 'csv' or 'xlsx'")
 	}
 
+	if strings.ContainsAny(req.GetSeparator(), formulaChars) {
+		return errors.InvalidArgument("separator must not contain any of " + formulaChars)
+	}
+
 	exportFormat := model.ExportFormatCSV
 	if format == "xlsx" {
 		exportFormat = model.ExportFormatXLSX
@@ -1258,6 +1262,13 @@ func (c *CaseService) ValidateCreateInput(ctx context.Context, input *cases.Inpu
 	if input.Reporter.GetId() == 0 {
 		return errors.InvalidArgument("Case reporter is required")
 	}
+
+	for _, link := range input.GetLinks() {
+		if err := validateLinkURL(link.GetUrl()); err != nil {
+			return err
+		}
+	}
+
 	if err := c.validateRequiredCustomFields(ctx, input.GetCustom()); err != nil {
 		return err
 	}
