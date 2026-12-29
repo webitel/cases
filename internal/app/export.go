@@ -21,7 +21,67 @@ import (
 	"github.com/webitel/cases/util"
 )
 
-const pageSize = 5000
+const (
+	pageSize              = 5000
+	defaultExportPageSize = 500
+)
+
+func exportPageSize(size int32) int {
+	if size <= 0 {
+		return defaultExportPageSize
+	}
+
+	return min(int(size), pageSize)
+}
+
+func (c *CaseService) exportCSVPage(
+	ctx context.Context,
+	req *cases.ExportCasesRequest,
+	fields []string,
+	skipStoreQuery bool,
+	stream cases.Cases_ExportCasesServer,
+) error {
+	page := int(req.GetPage())
+
+	var (
+		rows [][]string
+		next bool
+	)
+
+	if !skipStoreQuery {
+		pageOpts, err := c.buildExportPageOptions(ctx, req, fields, page, exportPageSize(req.GetSize()))
+		if err != nil {
+			return errors.Internal(fmt.Sprintf("failed to build search options: %v", err))
+		}
+
+		list, err := c.app.Store.Case().List(pageOpts)
+		if err != nil {
+			return errors.Internal(fmt.Sprintf("failed to list cases: %v", err))
+		}
+
+		rows, err = casesToRows(list.GetItems(), fields)
+		if err != nil {
+			return errors.Internal(fmt.Sprintf("failed to convert cases to rows: %v", err))
+		}
+
+		next = list.GetNext()
+	}
+
+	chunkData, err := generateCSVChunk(fields, rows, page, "")
+	if err != nil {
+		return errors.Internal(fmt.Sprintf("failed to generate CSV chunk: %v", err))
+	}
+
+	if err := stream.Send(&cases.ExportCasesResponse{
+		Data:  chunkData,
+		Next:  next,
+		Count: int64(len(rows)),
+	}); err != nil {
+		return errors.Internal(fmt.Sprintf("failed to send chunk: %v", err))
+	}
+
+	return nil
+}
 
 func normalizeExportFields(fields []string, hasSchemaCustom bool) []string {
 	normalized := append([]string(nil), fields...)
